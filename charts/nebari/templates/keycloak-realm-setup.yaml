@@ -1,0 +1,126 @@
+# Creates the nebari realm, its roles, the admin user and the groups scope.
+# It is a normal Job and not a hook: with --wait, Helm runs post-install hooks
+# only once everything is ready, and the landing page's NebariApp is not ready
+# until the realm exists. The release revision is in the name, so every upgrade
+# replaces the Job with a new one. That re-runs it after a failed install and
+# lets its spec change between chart versions. Every step is safe to repeat.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: keycloak-realm-setup-{{ .Release.Revision }}
+  namespace: keycloak
+  labels:
+    {{- include "nebari.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: realm-setup
+          # The same version as the server, so kcadm matches its API.
+          image: "{{ .Values.keycloak.image.repository }}:{{ .Values.keycloak.image.tag }}"
+          env:
+            - name: KEYCLOAK_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-admin-credentials
+                  key: admin-password
+            - name: REALM_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nebari-realm-admin-credentials
+                  key: password
+            - name: KEYCLOAK_URL
+              value: {{ include "nebari.keycloakURL" . }}
+            - name: DOMAIN
+              value: {{ include "nebari.domain" . }}
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              KCADM="/opt/keycloak/bin/kcadm.sh"
+
+              # Wait for as long as it takes. The database needs a few minutes on a
+              # fresh cluster, and Keycloak restarts until it answers.
+              echo "Waiting for Keycloak to be ready..."
+              until $KCADM config credentials --server "$KEYCLOAK_URL" --realm master --user admin --password "$KEYCLOAK_ADMIN_PASSWORD" 2>/dev/null; do
+                echo "Keycloak not ready, waiting..."
+                sleep 5
+              done
+              echo "Keycloak is ready"
+
+              echo "Creating nebari realm..."
+              $KCADM create realms \
+                -s realm=nebari \
+                -s enabled=true \
+                -s displayName="Nebari" \
+                -s sslRequired=external \
+                -s registrationAllowed=false \
+                -s loginWithEmailAllowed=true \
+                -s resetPasswordAllowed=true \
+                -s bruteForceProtected=true || echo "Realm may already exist"
+
+              echo "Creating realm roles..."
+              $KCADM create roles -r nebari -s name=admin -s description="Administrator role" || true
+              $KCADM create roles -r nebari -s name=user -s description="Regular user role" || true
+
+              echo "Creating admin user in nebari realm..."
+              $KCADM create users -r nebari \
+                -s username=admin \
+                -s enabled=true \
+                -s emailVerified=true \
+                -s firstName=Admin \
+                -s lastName=User \
+                -s email=admin@nebari.local || echo "User may already exist"
+
+              echo "Setting admin user password..."
+              $KCADM set-password -r nebari \
+                --username admin \
+                --new-password "$REALM_ADMIN_PASSWORD"
+
+              echo "Assigning roles to admin user..."
+              $KCADM add-roles -r nebari --uusername admin --rolename admin || true
+              $KCADM add-roles -r nebari --uusername admin --rolename user || true
+
+              echo "Configuring groups client scope with group-membership mapper..."
+              # Look up the groups client scope ID using grep/sed (no python3 in keycloak image)
+              GROUPS_SCOPE_ID=$($KCADM get client-scopes -r nebari --fields id,name | \
+                grep -B1 '"name" *: *"groups"' | sed -n 's/.*"id" *: *"\([^"]*\)".*/\1/p')
+
+              if [ -z "$GROUPS_SCOPE_ID" ]; then
+                echo "Creating groups client scope..."
+                $KCADM create client-scopes -r nebari \
+                  -s name=groups \
+                  -s protocol=openid-connect \
+                  -s 'attributes={"include.in.token.scope":"true","display.on.consent.screen":"true"}' || true
+                GROUPS_SCOPE_ID=$($KCADM get client-scopes -r nebari --fields id,name | \
+                  grep -B1 '"name" *: *"groups"' | sed -n 's/.*"id" *: *"\([^"]*\)".*/\1/p')
+              fi
+
+              if [ -n "$GROUPS_SCOPE_ID" ]; then
+                # We do NOT manage the group-membership mapper's config here.
+                # The data-science-pack chart's RBAC bootstrap job
+                # (files/keycloak_rbac_bootstrap.py) reconciles the mapper to
+                # full.path=true on every sync (it needs the path form for its
+                # own group-lookup-by-path logic). Anything we set here gets
+                # overwritten. Consumers of the groups claim (e.g. Envoy
+                # SecurityPolicy on the longhorn UI) must match against the
+                # path form ("/group-name") rather than the bare name.
+                #
+                # Best-effort: create the mapper with sensible defaults if no
+                # mapper exists yet (e.g. brand-new groups scope we created
+                # ourselves), but don't fight existing config.
+                $KCADM create "client-scopes/$GROUPS_SCOPE_ID/protocol-mappers/models" -r nebari \
+                  -s name=group-membership \
+                  -s protocol=openid-connect \
+                  -s protocolMapper=oidc-group-membership-mapper \
+                  -s 'config={"full.path":"true","introspection.token.claim":"true","userinfo.token.claim":"true","id.token.claim":"true","access.token.claim":"true","claim.name":"groups","multivalued":"true"}' \
+                  2>/dev/null || true
+
+                echo "Ensuring groups is a realm default client scope..."
+                $KCADM update realms/nebari/default-default-client-scopes/$GROUPS_SCOPE_ID -r nebari || true
+              fi
+
+              echo "Realm setup complete!"

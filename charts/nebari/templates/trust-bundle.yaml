@@ -1,0 +1,20 @@
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: nebari-trust-bundle
+  labels:
+    {{- include "nebari.labels" . | nindent 4 }}
+spec:
+  sources:
+    - useDefaultCAs: true
+    - secret:
+        name: nebari-root-ca
+        key: ca.crt
+    {{- with .Values.trust.extraCAs }}
+    - inLine: |-
+        {{- . | nindent 8 }}
+    {{- end }}
+  target:
+    configMap:
+      key: ca-certificates.crt
+    namespaceSelector: {}

@@ -1,0 +1,45 @@
+# The namespaces Nebari is installed into. Apply this before installing the
+# charts:
+#
+#   kubectl apply -f namespaces.yaml
+#
+# The charts do not create namespaces, so they can be created and labelled by
+# whoever runs the cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: envoy-gateway-system
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cert-manager
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cnpg-system
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nebari-operator-system
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keycloak
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+---
+# The nebari-operator only manages NebariApps in namespaces with this label.
+# The landing page has one.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nebari-system
+  labels:
+    nebari.dev/managed: "true"

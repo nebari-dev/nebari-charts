@@ -1,0 +1,12 @@
+dependencies:
+- name: keycloakx
+  repository: https://codecentric.github.io/helm-charts
+  version: 7.4.0
+- name: opentelemetry-collector
+  repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+  version: 0.143.0
+- name: nebari-landing
+  repository: oci://quay.io/nebari/charts
+  version: 0.1.6
+digest: sha256:0aa12893ae3022d501a3eeaae387b401c0304559973dc7f4d25af435bdb75fec
+generated: "2026-12-07T12:18:06.392534+01:00"

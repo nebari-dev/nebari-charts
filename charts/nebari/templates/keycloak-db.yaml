@@ -1,0 +1,29 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: keycloak-db
+  namespace: keycloak
+  labels:
+    {{- include "nebari.labels" . | nindent 4 }}
+spec:
+  instances: 1
+  # With one instance there is nothing to switch over to, so a PodDisruptionBudget
+  # would block every drain of the node the database runs on.
+  enablePDB: false
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.4-system-trixie
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  storage:
+    size: 10Gi
+    {{- with .Values.storage.class }}
+    storageClass: {{ . | quote }}
+    {{- end }}
+  bootstrap:
+    initdb:
+      database: keycloak
+      owner: keycloak

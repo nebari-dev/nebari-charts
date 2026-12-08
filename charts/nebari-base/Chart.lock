@@ -1,0 +1,9 @@
+dependencies:
+- name: gateway-helm
+  repository: oci://docker.io/envoyproxy
+  version: v1.9.1
+- name: cert-manager
+  repository: https://charts.jetstack.io
+  version: v1.17.2
+digest: sha256:2afeca29ad467c3bb42c3e543e9e62e258c299595268db51d995feb4cf9c0566
+generated: "2026-12-08T10:24:24.354254+01:00"

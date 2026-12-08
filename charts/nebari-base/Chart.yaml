@@ -1,0 +1,16 @@
+apiVersion: v2
+name: nebari-base
+description: What the rest of Nebari stands on, cert-manager and Envoy Gateway with the Gateway API. It is installed first.
+type: application
+version: 0.1.0
+appVersion: 0.1.0
+dependencies:
+  - name: gateway-helm
+    alias: envoy-gateway
+    condition: envoy-gateway.enabled
+    version: v1.9.1
+    repository: oci://docker.io/envoyproxy
+  - name: cert-manager
+    condition: cert-manager.enabled
+    version: v1.17.2
+    repository: https://charts.jetstack.io

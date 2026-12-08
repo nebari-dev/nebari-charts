@@ -1,0 +1,82 @@
+# The two charts here do not depend on each other at install time. Envoy
+# Gateway ships the Gateway API CRDs in its crds folder, which Helm applies
+# before anything else, so they exist when cert-manager starts and checks for
+# them.
+#
+# The charts do not create namespaces. envoy-gateway-system and cert-manager
+# have to exist before this chart is installed (see namespaces.yaml).
+
+envoy-gateway:
+  # Set to false on a cluster that already runs Envoy Gateway. To keep the
+  # controller and skip the CRDs, including the Gateway API ones, set
+  # crds.enabled to false instead.
+  enabled: true
+  # Envoy Gateway is installed in the release namespace, which has to be
+  # envoy-gateway-system.
+  fullnameOverride: envoy-gateway-gateway-helm
+  config:
+    envoyGateway:
+      gateway:
+        controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  deployment:
+    envoyGateway:
+      # Control plane only (xDS). The data plane proxy pods are sized by the
+      # EnvoyProxy resource in the nebari chart.
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+    replicas: 1
+  service:
+    type: ClusterIP
+    annotations: {}
+
+cert-manager:
+  # Set to false on a cluster that already runs cert-manager. It has to be
+  # installed exactly once per cluster.
+  enabled: true
+  namespace: cert-manager
+  fullnameOverride: cert-manager
+  crds:
+    enabled: true
+  # Keep the leader election lease in the cert-manager namespace, so the chart
+  # needs no RBAC in kube-system.
+  global:
+    leaderElection:
+      namespace: cert-manager
+  # Needed for the Let's Encrypt HTTP-01 challenge through the gateway. The
+  # Gateway API CRDs have to exist before cert-manager starts.
+  config:
+    enableGatewayAPI: true
+  # Serialize ACME HTTP-01 challenges. Two Certificates that share a hostname
+  # collide on Let's Encrypt's authorization record when challenged at once.
+  # See nebari-dev/nebari-infrastructure-core#267.
+  maxConcurrentChallenges: 1
+  prometheus:
+    enabled: true
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+  webhook:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+  cainjector:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi

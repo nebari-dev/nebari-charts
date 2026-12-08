@@ -1,0 +1,73 @@
+# trust-manager needs cert-manager, which the nebari-base chart installs, to
+# issue the certificate of its webhook. That is why these controllers are a
+# separate chart: Helm cannot wait for cert-manager inside one release.
+#
+# The charts do not create namespaces. nebari-operator-system, cnpg-system and
+# cert-manager have to exist before this chart is installed (see
+# namespaces.yaml). The nebari-operator's chart has no namespace override, so it
+# is installed in the release namespace, nebari-operator-system.
+
+trust-manager:
+  # Set to false on a cluster that already runs trust-manager.
+  enabled: true
+  namespace: cert-manager
+  crds:
+    enabled: true
+  # The default CA package backs the useDefaultCAs source of the
+  # nebari-trust-bundle Bundle. trust-manager rejects such Bundles without it.
+  defaultPackage:
+    enabled: true
+  app:
+    trust:
+      namespace: cert-manager
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+cloudnative-pg:
+  # Set to false on a cluster that already runs CloudNativePG. A cluster
+  # supports only one operator.
+  enabled: true
+  namespaceOverride: cnpg-system
+  fullnameOverride: cloudnative-pg
+  # Operator only. Each database Cluster is created by whoever needs it.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+nebari-operator:
+  fullnameOverride: nebari-operator
+  manager:
+    # These go in envOverrides and not env. The chart renders env and then
+    # appends every envOverrides key without removing duplicates. The empty env
+    # clears the chart's default KEYCLOAK_* entries.
+    env: []
+    envOverrides:
+      KEYCLOAK_ENABLED: "true"
+      KEYCLOAK_URL: "http://keycloak-keycloakx-http.keycloak.svc.cluster.local:8080"
+      KEYCLOAK_REALM: "nebari"
+      KEYCLOAK_ADMIN_SECRET_NAME: "keycloak-admin-credentials"
+      KEYCLOAK_ADMIN_SECRET_NAMESPACE: "keycloak"
+      TLS_CLUSTER_ISSUER_NAME: "nebari-ca-issuer"
+      KEYCLOAK_ISSUER_CONTEXT_PATH: ""
+      # Depends on the cluster's domain, so it has to be set at install time.
+      KEYCLOAK_EXTERNAL_URL: ""
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+  rbac:
+    # The admin, editor and viewer ClusterRoles for NebariApps.
+    helpers:
+      enabled: true

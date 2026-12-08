@@ -1,0 +1,12 @@
+dependencies:
+- name: trust-manager
+  repository: https://charts.jetstack.io
+  version: v0.22.1
+- name: cloudnative-pg
+  repository: https://cloudnative-pg.github.io/charts
+  version: 0.29.0
+- name: nebari-operator
+  repository: oci://quay.io/nebari/charts
+  version: 0.2.0
+digest: sha256:258c1d14f67f32496d17f6d60d1e1952ad95cf2eba4ee0790ccb3dcea5d460d2
+generated: "2026-12-08T10:24:28.154192+01:00"

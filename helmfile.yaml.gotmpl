@@ -1,0 +1,83 @@
+# Installs Nebari on a cluster, in the order its parts need each other:
+#
+#   1. nebari-base: cert-manager and Envoy Gateway, with the Gateway API.
+#   2. nebari-controllers: trust-manager, CloudNativePG and the operator.
+#      trust-manager needs cert-manager to be running.
+#   3. nebari: everything that uses those controllers.
+#
+# The charts do not create namespaces. This file applies namespaces.yaml before
+# the first release, so one command is enough.
+#
+# Usage:
+#   helmfile sync --state-values-set domain=nebari.example.com
+
+values:
+  - domain: ""
+    httpsPort: 443
+    # For clusters with no load balancer, such as kind.
+    hostPorts: false
+
+---
+helmDefaults:
+  createNamespace: false
+
+# Only listed so Helm can build the dependencies of the local charts.
+repositories:
+  - name: jetstack
+    url: https://charts.jetstack.io
+  - name: cnpg
+    url: https://cloudnative-pg.github.io/charts
+  - name: codecentric
+    url: https://codecentric.github.io/helm-charts
+  - name: open-telemetry
+    url: https://open-telemetry.github.io/opentelemetry-helm-charts
+
+releases:
+  - name: nebari-base
+    namespace: envoy-gateway-system
+    chart: ./charts/nebari-base
+    wait: true
+    hooks:
+      - events: ["presync"]
+        showlogs: true
+        command: kubectl
+        args: ["apply", "-f", "namespaces.yaml"]
+
+  - name: nebari-controllers
+    namespace: nebari-operator-system
+    chart: ./charts/nebari-controllers
+    wait: true
+    needs:
+      - envoy-gateway-system/nebari-base
+    values:
+      - nebari-operator:
+          manager:
+            envOverrides:
+              KEYCLOAK_EXTERNAL_URL: https://keycloak.{{ required "set the domain with --state-values-set domain=..." .Values.domain }}
+
+  - name: nebari
+    namespace: nebari-system
+    chart: ./charts/nebari
+    wait: true
+    timeout: 900
+    needs:
+      - nebari-operator-system/nebari-controllers
+    values:
+      - global:
+          nebari:
+            domain: {{ .Values.domain }}
+            httpsPort: {{ .Values.httpsPort }}
+        gateway:
+          hostPorts:
+            enabled: {{ .Values.hostPorts }}
+        nebari-landing:
+          frontend:
+            keycloak:
+              url: https://keycloak.{{ .Values.domain }}
+            oauth2Proxy:
+              oidcIssuerUrl: https://keycloak.{{ .Values.domain }}/realms/nebari
+          webapi:
+            keycloak:
+              issuerUrl: https://keycloak.{{ .Values.domain }}
+          httpRoute:
+            hostname: {{ .Values.domain }}
