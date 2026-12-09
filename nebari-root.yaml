@@ -1,0 +1,38 @@
+# The Nebari Application for Argo CD. It installs the nebari-argocd chart, which
+# creates the namespaces and one Application per Nebari chart. Change
+# targetRevision to move to another version of Nebari, and add overrides for the
+# charts under helm.valuesObject.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nebari-root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nebari-dev/nebari-charts
+    path: charts/nebari-argocd
+    targetRevision: main
+    helm:
+      parameters:
+        # The charts are taken from the same revision as this Application.
+        - name: charts.revision
+          value: $ARGOCD_APP_SOURCE_TARGET_REVISION
+      # valuesObject:
+      #   nebari:
+      #     keycloak:
+      #       replicas: 2
+  destination:
+    name: in-cluster
+    namespace: argocd
+  syncPolicy:
+    automated:
+      # Deleting this Application, or a file it rendered, removes nothing.
+      prune: false
+      selfHeal: true
+    retry:
+      limit: -1
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

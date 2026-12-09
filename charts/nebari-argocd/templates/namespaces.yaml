@@ -1,0 +1,21 @@
+{{- /*
+The namespaces the Nebari charts are installed into. The charts do not create
+them. Argo CD never prunes or deletes them, so removing this chart does not
+remove what runs in them. They have no sync wave on purpose: a wave would make
+the sync multi-step, and Argo CD already applies Namespaces before other kinds.
+*/ -}}
+{{- $namespaces := list "envoy-gateway-system" "cert-manager" "cnpg-system" "nebari-operator-system" "keycloak" "monitoring" "nebari-system" }}
+{{- range $ns := $namespaces }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  {{- if eq $ns "nebari-system" }}
+  labels:
+    # The nebari-operator only manages NebariApps in namespaces with this label.
+    nebari.dev/managed: "true"
+  {{- end }}
+{{- end }}

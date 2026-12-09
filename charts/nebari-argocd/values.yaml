@@ -1,0 +1,22 @@
+# Where Argo CD gets the three Nebari charts from.
+charts:
+  repoURL: https://github.com/nebari-dev/nebari-charts
+  # Directory in the repository that holds the charts.
+  path: charts
+  revision: main
+
+# The Argo CD project the Applications belong to.
+project: default
+
+cluster:
+  # Labels that select the cluster Secret to read the cluster's values from.
+  # The Secret has to carry them, along with the annotations listed in the
+  # README.
+  selector:
+    nebari.dev/cluster: "true"
+
+# Overrides for each chart, merged over the values that come from the cluster
+# Secret. Anything set here wins.
+nebari-base: {}
+nebari-controllers: {}
+nebari: {}

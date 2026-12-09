@@ -1,0 +1,66 @@
+{{- /*
+One ApplicationSet per Nebari chart. Each one generates a single Application
+for the cluster whose Secret matches cluster.selector.
+
+They are not ordered. nebari-controllers needs nebari-base to be running, and
+nebari needs nebari-controllers. Each Application retries until what it needs
+is there.
+
+The values of each Application are built by the ApplicationSet controller: the
+values from the cluster Secret, with the overrides from this chart's values
+merged on top. The overrides are passed as a JSON string, so anything in them
+that looks like a template reaches the chart untouched.
+*/ -}}
+{{- $charts := list (dict "name" "nebari-base" "namespace" "envoy-gateway-system") (dict "name" "nebari-controllers" "namespace" "nebari-operator-system") (dict "name" "nebari" "namespace" "nebari-system") }}
+{{- range $chart := $charts }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: {{ $chart.name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    # Removing an ApplicationSet, or its selector matching no cluster, does not
+    # delete the Application or what it installed.
+    preserveResourcesOnDeletion: true
+    applicationsSync: create-update
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            {{- toYaml $.Values.cluster.selector | nindent 12 }}
+  template:
+    metadata:
+      name: {{ $chart.name }}
+    spec:
+      project: {{ $.Values.project }}
+      destination:
+        name: '{{`{{ .name }}`}}'
+        namespace: {{ $chart.namespace }}
+      source:
+        repoURL: {{ $.Values.charts.repoURL }}
+        path: {{ $.Values.charts.path }}/{{ $chart.name }}
+        targetRevision: {{ $.Values.charts.revision | quote }}
+        helm:
+          releaseName: {{ $chart.name }}
+          values: |
+            {{`{{- $a := .metadata.annotations }}`}}
+            {{- include (printf "nebari-argocd.cluster.%s" $chart.name) $ | nindent 12 }}
+            {{ "{{" }}- $overrides := fromJson {{ index $.Values $chart.name | default dict | toJson | quote }} {{ "}}" }}
+            {{`{{- mergeOverwrite $cluster $overrides | toYaml }}`}}
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - ServerSideApply=true
+        retry:
+          limit: -1
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
+{{- end }}

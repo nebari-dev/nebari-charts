@@ -1,0 +1,45 @@
+{{- /*
+Syncs the apps directory of the user's repository, when the cluster Secret says
+there is one. That directory holds the user's own Applications, and can hold
+the Nebari Application itself, to pin its version and set overrides in git.
+*/ -}}
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: nebari-apps
+  namespace: {{ .Release.Namespace }}
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+    applicationsSync: create-update
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            {{- toYaml .Values.cluster.selector | nindent 12 }}
+            nebari.dev/repository: "true"
+  template:
+    metadata:
+      name: nebari-apps
+    spec:
+      project: {{ .Values.project }}
+      destination:
+        name: '{{`{{ .name }}`}}'
+        namespace: {{ .Release.Namespace }}
+      source:
+        repoURL: '{{`{{ index .metadata.annotations "nebari.dev/repository-url" }}`}}'
+        targetRevision: '{{`{{ index .metadata.annotations "nebari.dev/repository-revision" | default "HEAD" }}`}}'
+        path: '{{`{{ $path := index .metadata.annotations "nebari.dev/repository-path" | default "" }}{{ if $path }}{{ $path }}/{{ end }}apps`}}'
+      syncPolicy:
+        automated:
+          # Removing a file from the repository does not delete what it defined.
+          prune: false
+          selfHeal: true
+        retry:
+          limit: -1
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m

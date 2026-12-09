@@ -1,0 +1,6 @@
+apiVersion: v2
+name: nebari-argocd
+description: Installs Nebari through Argo CD. It creates the namespaces and one Application per Nebari chart, with the cluster's values read from Argo CD's cluster Secret.
+type: application
+version: 0.1.0
+appVersion: 0.1.0
