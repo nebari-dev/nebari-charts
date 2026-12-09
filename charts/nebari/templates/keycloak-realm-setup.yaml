@@ -1,13 +1,16 @@
 # Creates the nebari realm, its roles, the admin user and the groups scope.
 # It is a normal Job and not a hook: with --wait, Helm runs post-install hooks
 # only once everything is ready, and the landing page's NebariApp is not ready
-# until the realm exists. The release revision is in the name, so every upgrade
-# replaces the Job with a new one. That re-runs it after a failed install and
-# lets its spec change between chart versions. Every step is safe to repeat.
+# until the realm exists. Its name is a hash of the chart version, the Keycloak
+# version, the domain and the release revision. A Job cannot be changed once
+# created, so the name changes whenever its content would. With Helm that is
+# every upgrade, which also re-runs it after a failed install. Where the chart
+# is only rendered, the revision is always 1 and the other three decide. Every
+# step is safe to repeat.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: keycloak-realm-setup-{{ .Release.Revision }}
+  name: keycloak-realm-setup-{{ printf "%s/%s/%s/%d" .Chart.Version .Values.keycloak.image.tag (include "nebari.domain" .) .Release.Revision | sha256sum | trunc 8 }}
   namespace: keycloak
   labels:
     {{- include "nebari.labels" . | nindent 4 }}
