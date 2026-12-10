@@ -9,9 +9,11 @@ service:
   # Argo CD's plain HTTP port. TLS ends at the gateway.
   port: 80
 
-# How the dashboard appears on the Nebari landing page.
+# How the dashboard appears on the Nebari landing page. It is off by default:
+# the dashboard is for administrators, and a card cannot be limited to a group
+# with the nebari-operator version the charts install.
 landingPage:
-  enabled: true
+  enabled: false
   displayName: Argo CD
   description: Continuous delivery for the cluster
   category: Platform
