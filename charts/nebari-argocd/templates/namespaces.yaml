@@ -19,3 +19,16 @@ metadata:
     nebari.dev/managed: "true"
   {{- end }}
 {{- end }}
+---
+{{- /*
+The namespace Argo CD runs in exists already. It only gets the label that lets
+the nebari-operator act on the NebariApp of the Argo CD dashboard.
+*/}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  labels:
+    nebari.dev/managed: "true"

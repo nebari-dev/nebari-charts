@@ -22,3 +22,7 @@ Each one reads the Secret's annotations from $a and defines $cluster.
 {{`{{- $landing := dict "httpRoute" (dict "hostname" $domain) "frontend" (dict "keycloak" (dict "url" $keycloak) "oauth2Proxy" (dict "oidcIssuerUrl" (printf "%s/realms/nebari" $keycloak))) "webapi" (dict "keycloak" (dict "issuerUrl" $keycloak)) }}`}}
 {{`{{- $cluster := dict "global" $global "gateway" $gateway "storage" $storage "nebari-landing" $landing }}`}}
 {{- end }}
+
+{{- define "nebari-argocd.cluster.nebari-argocd-ui" -}}
+{{`{{- $cluster := dict "hostname" (printf "argocd.%s" (index $a "nebari.dev/domain")) }}`}}
+{{- end }}

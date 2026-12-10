@@ -1,0 +1,6 @@
+apiVersion: v2
+name: nebari-argocd-ui
+description: Exposes the Argo CD dashboard through Nebari's gateway, as a NebariApp. For clusters where Argo CD installs Nebari.
+type: application
+version: 0.1.0
+appVersion: 0.1.0

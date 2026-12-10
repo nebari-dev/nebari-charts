@@ -20,3 +20,5 @@ cluster:
 nebari-base: {}
 nebari-controllers: {}
 nebari: {}
+# Overrides for the chart that exposes the Argo CD dashboard at argocd.<domain>.
+nebari-argocd-ui: {}

@@ -1,0 +1,17 @@
+# The hostname the dashboard is served at. It has to be set at install time.
+hostname: ""
+
+# The Service of the Argo CD server. It has to be in the namespace this chart
+# is installed into, and that namespace needs the label nebari.dev/managed=true
+# for the nebari-operator to act on the NebariApp.
+service:
+  name: argocd-server
+  # Argo CD's plain HTTP port. TLS ends at the gateway.
+  port: 80
+
+# How the dashboard appears on the Nebari landing page.
+landingPage:
+  enabled: true
+  displayName: Argo CD
+  description: Continuous delivery for the cluster
+  category: Platform

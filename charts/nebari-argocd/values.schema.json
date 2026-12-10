@@ -3,26 +3,50 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "global": { "type": "object" },
+    "global": {
+      "type": "object"
+    },
     "charts": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "repoURL": { "type": "string" },
-        "path": { "type": "string" },
-        "revision": { "type": "string" }
+        "repoURL": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
       }
     },
-    "project": { "type": "string" },
+    "project": {
+      "type": "string"
+    },
     "cluster": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "selector": { "type": "object", "additionalProperties": { "type": "string" } }
+        "selector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
       }
     },
-    "nebari-base": { "type": "object" },
-    "nebari-controllers": { "type": "object" },
-    "nebari": { "type": "object" }
+    "nebari-base": {
+      "type": "object"
+    },
+    "nebari-controllers": {
+      "type": "object"
+    },
+    "nebari": {
+      "type": "object"
+    },
+    "nebari-argocd-ui": {
+      "type": "object"
+    }
   }
 }

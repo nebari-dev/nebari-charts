@@ -1,0 +1,27 @@
+{{- /*
+The nebari-operator gives the dashboard a route on the gateway and a
+certificate. Signing in is still Argo CD's own: this does not put Keycloak in
+front of it.
+*/ -}}
+apiVersion: reconcilers.nebari.dev/v1
+kind: NebariApp
+metadata:
+  name: argocd
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: nebari
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  hostname: {{ required "hostname is required" .Values.hostname }}
+  service:
+    name: {{ .Values.service.name }}
+    port: {{ .Values.service.port }}
+  routing:
+    tls:
+      enabled: true
+  auth:
+    enabled: false
+  {{- with .Values.landingPage }}
+  landingPage:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}

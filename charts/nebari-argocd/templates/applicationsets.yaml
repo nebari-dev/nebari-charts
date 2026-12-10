@@ -1,17 +1,20 @@
 {{- /*
-One ApplicationSet per Nebari chart. Each one generates a single Application
-for the cluster whose Secret matches cluster.selector.
+One ApplicationSet per chart. Each one generates a single Application for the
+cluster whose Secret matches cluster.selector. Three are the Nebari charts. The
+fourth, nebari-argocd-ui, exposes the Argo CD dashboard through Nebari's
+gateway. It is here and not in the Nebari charts because they know nothing
+about Argo CD.
 
 They are not ordered. nebari-controllers needs nebari-base to be running, and
-nebari needs nebari-controllers. Each Application retries until what it needs
-is there.
+nebari and nebari-argocd-ui need nebari-controllers. Each Application retries
+until what it needs is there.
 
 The values of each Application are built by the ApplicationSet controller: the
 values from the cluster Secret, with the overrides from this chart's values
 merged on top. The overrides are passed as a JSON string, so anything in them
 that looks like a template reaches the chart untouched.
 */ -}}
-{{- $charts := list (dict "name" "nebari-base" "namespace" "envoy-gateway-system") (dict "name" "nebari-controllers" "namespace" "nebari-operator-system") (dict "name" "nebari" "namespace" "nebari-system") }}
+{{- $charts := list (dict "name" "nebari-base" "namespace" "envoy-gateway-system") (dict "name" "nebari-controllers" "namespace" "nebari-operator-system") (dict "name" "nebari" "namespace" "nebari-system") (dict "name" "nebari-argocd-ui" "namespace" $.Release.Namespace) }}
 {{- range $chart := $charts }}
 ---
 apiVersion: argoproj.io/v1alpha1
